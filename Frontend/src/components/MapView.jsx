@@ -1538,6 +1538,7 @@ function MapView({
   allFeaturesCount,
   selectedFeature,
   searchSelection,
+  flyTarget,
   nearbyState,
   selectedBydel,
   onMapClick,
@@ -2138,8 +2139,9 @@ function MapView({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map?.isStyleLoaded() || !searchSelection?.featureId) return;
+    if (!map || !searchSelection?.featureId) return undefined;
 
+    const visPopup = () => {
     const searchedFeature = findFeatureById(
       allFeaturesRef.current,
       searchSelection.featureId,
@@ -2165,7 +2167,28 @@ function MapView({
           )
         : enhetPopupHtml(searchedFeature.properties),
     );
+    };
+
+    // Nye enheter fra adressesøket gjør at kartet en stund ikke er ferdig lastet; vent til det er rolig.
+    if (map.isStyleLoaded()) {
+      visPopup();
+      return undefined;
+    }
+    map.once("idle", visPopup);
+    return () => map.off("idle", visPopup);
   }, [searchSelection]);
+
+  // Fly til en adresse valgt i søket. Ligger etter «selectedFeature»-effekten, så zoomen herfra vinner.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !flyTarget) return;
+    map.flyTo({
+      center: [flyTarget.longitude, flyTarget.latitude],
+      zoom: flyTarget.zoom,
+      duration: 1200,
+      essential: true,
+    });
+  }, [flyTarget]);
 
   useEffect(() => {
     const map = mapRef.current;

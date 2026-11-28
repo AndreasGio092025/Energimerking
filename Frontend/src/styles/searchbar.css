@@ -246,3 +246,13 @@
   }
 
 }
+
+.suggestions-note {
+  padding: 8px 12px;
+  font-size: 0.85em;
+}
+
+.suggestion-copy small {
+  overflow: visible;
+  white-space: normal;
+}
