@@ -200,3 +200,72 @@ Hver rad i `ordninger`:
 | `kohortfordeling` | objekt | enheter | Antall enheter per kohort fra `byggeaar_kohort()`, pluss nøkkelen `"ukjent"`. Erstatter «Før 1980». |
 
 Har en ordning 0 enheter i sirkelen, er den med med `antall_enheter: 0` og null-tall.
+
+## Adressesøk (`GET api/sok`)
+Status: godkjent av eieren 2026-11-28.
+
+Søker i alle adresser med enheter i Oslo, uavhengig av hvilken bydel som er valgt i kartet. Rute i `SokController`;
+returnerer rå JSON fra SQL-funksjonen `adresse_sok_json` i `Backend/Docker/db-init/11_adresse_sok.sql`, bygget på
+siste attest per enhet (som `mv_enhet_punkt`). Ingen karakterer i svaret, bare antall enheter per ordning, så ordningene
+blandes ikke. Stedsnavn (f.eks. «Majorstuen») er ikke med; bydelsnavn matches i frontend.
+
+Parametre (query):
+
+| Parameter | Type | Betydning |
+|-----------|------|-----------|
+| `q` | tekst | Søketekst, 3–100 tegn etter trimming. Del av adresse («tøyeng», «tøyengata 15») eller postnummer («0557»). Store og små bokstaver er likegyldig. |
+| `kommune` | tekst | Kommunenummer, fire siffer. Standard `0301` (Oslo), som er den eneste med data i dag. Står her så andre kommuner kan legges til uten ny kontrakt. |
+
+Ugyldige parametre (for kort eller for lang `q`, `kommune` som ikke er fire siffer) gir HTTP 400 med norsk tekst.
+Ingen bruksenhetsnummer, attestnummer eller `enhet_id` i utdata.
+
+Toppnivå:
+
+| Felt | Type | Enhet | Betydning |
+|------|------|-------|-----------|
+| `q` | tekst | – | Søketeksten som brukt (trimmet). |
+| `kommune` | tekst | – | Kommunenummeret som brukt. |
+| `treff` | liste | – | Maks 10 adresser, sortert: adressen starter med søketeksten først, så adresser der et ord starter med den, så nærmeste likhet (skrivefeil). Innen hver gruppe: gatenavn alfabetisk, så husnummer som tall (2 før 10), så bokstav. Postnummer-søk sorteres på gatenavn og nummer. |
+| `antall_treff` | heltall | adresser | Alle adresser som passer, også de som ikke kom med. |
+| `avkortet` | sann/usann | – | `true` hvis `antall_treff` > 10. |
+
+Hvert element i `treff` (én adresse, ikke én enhet):
+
+| Felt | Type | Enhet | Betydning |
+|------|------|-------|-----------|
+| `id` | tekst | – | Stabil, ikke-personlig nøkkel (hash av kommune, bygningsnummer og adresse), brukes bare til React. |
+| `adresse` | tekst | – | F.eks. "Tøyengata 15B". |
+| `postnummer` | tekst eller null | – | Fire siffer fra siste attest; null hvis Enova mangler det. |
+| `poststed` | tekst eller null | – | Som hos Enova, f.eks. "OSLO". |
+| `kommunenummer` | tekst | – | "0301". |
+| `bygningsnummer` | tekst | – | Byggets nasjonale id (til «Vis bygget» og «Enkel bygg»). |
+| `lat`, `lon` | desimaltall | grader (WGS84) | Kartpunkt for adressen: punktet flest av enhetene på adressen har. Adresser uten kartpunkt er ikke med. |
+| `antall_enheter_gammel` | heltall | enheter | Enheter på adressen med siste attest i gammel ordning (før 2026). 0 hvis ingen. |
+| `antall_enheter_ny` | heltall | enheter | Enheter på adressen med siste attest i ny ordning (fra 2026). 0 hvis ingen. |
+
+Ingen treff gir `treff: []`, `antall_treff: 0` og HTTP 200.
+
+Eksempel (forkortet):
+
+```json
+{
+  "q": "tøyengata 15",
+  "kommune": "0301",
+  "treff": [
+    {
+      "id": "a1b2c3d4",
+      "adresse": "Tøyengata 15B",
+      "postnummer": "0578",
+      "poststed": "OSLO",
+      "kommunenummer": "0301",
+      "bygningsnummer": "80123456",
+      "lat": 59.9152,
+      "lon": 10.7721,
+      "antall_enheter_gammel": 12,
+      "antall_enheter_ny": 2
+    }
+  ],
+  "antall_treff": 1,
+  "avkortet": false
+}
+```
