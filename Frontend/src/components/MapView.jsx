@@ -693,6 +693,8 @@ function openPopup(map, coordinates, html) {
   const popup = new maplibregl.Popup({
     closeButton: true,
     closeOnClick: false,
+    // Ellers flytter MapLibre fokus til popupen og tar tastetrykk fra søkefeltet.
+    focusAfterOpen: false,
     offset: 18,
     maxWidth: "none",
   })

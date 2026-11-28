@@ -1,0 +1,52 @@
+# 2026-11-28 frontend-agent: rettinger i adressesøket etter review
+
+Gren: `fiks-frontend-adresse-sok` (bygget på `adresse-sok`, 4cfb1f2).
+
+## Hva
+Søkelisten viser nå skrivefeiltreff under «Mente du …?», har tastaturnavigasjon (piltaster, Enter, Escape) med ARIA, og
+rekkefølgen bydel/adresse følger regelen fra eieren. Raske adressevalg flytter ikke lenger kartet til et gammelt valg, og
+popupen stjeler ikke lenger fokus fra søkefeltet.
+
+## Hvorfor
+- **Forslag:** treff med `forslag: true` skilles fra vanlige treff og står etter dem under egen overskrift. Meldingen
+  «Det er flere treff (N adresser)» vises bare når `avkortet` er true og bruker `antall_treff` (som ikke teller forslag).
+  Eksempeldataene (`src/dev/adresse-sok-eksempel.js`) har nå `forslag`, `antall_bygg`, én linje per adresse og enkle
+  skrivefeiltreff; to oppdiktede Frognerveien-adresser er lagt til i `enheter-eksempel.js` for «fro»-testen.
+- **Kappløp:** `App.jsx` har en teller (`adresseValgRef`). Hvert adressevalg (og bydelsvalg) øker den; et svar fra et
+  eldre valg forkastes før det rører kartet, popupen eller feilmeldingen. Forkastet: `AbortController` på
+  enhetshentingen, fordi telleren også dekker svaret etter at hentingen er ferdig og er enklere.
+- **Tastatur/ARIA:** søkefeltet er `role="combobox"` med `aria-controls`, `aria-expanded` og `aria-activedescendant`;
+  listen er `role="listbox"` med `role="option"` (div, ikke knapp). Markeringen nullstilles når søket eller svaret endres.
+  Enter uten markering velger første rad slik listen vises. Rekkefølge: bydeler først bare når teksten passer starten av
+  et bydelsnavn og ingen vanlige adresser starter med teksten (sammenligning uten æøå, med `normaliserSok`); ellers
+  adresser først. Escape lukker listen uten å fjerne fokus, så man kan skrive videre.
+- **Fokus (feil i appen, rettet):** MapLibre `Popup` har `focusAfterOpen: true` som standard og flytter fokus til
+  popupens lukkeknapp når den åpnes. Popupen åpnes etter at enhetene er hentet, altså etter at brukeren har begynt å
+  skrive nytt søk, og da forsvant tastetrykkene. Satt `focusAfterOpen: false` i `openPopup` (`MapView.jsx`). Listen
+  bruker også `onMouseDown`-preventDefault, så klikk i listen ikke flytter fokus.
+- Panelet har fått `max-height` og rulling, så ti rader ikke går utenfor lave vinduer.
+
+## Testet
+- `npm run build` grønt (bare den vanlige advarselen om store filer). `Frontend/dist` satt tilbake.
+- Nettleser, eksempeldata (`?eksempel=enheter`): «tøyengata 15» gir Tøyengata 15B og under «Mente du …?» Tøyengata 30;
+  «fro» gir Frognerveien 10/22 først og Frogner (bydel) etter; ArrowDown ×2 + Enter valgte nr. 2 (Frognerveien 22), kartet
+  fløy dit og popup åpnet; fokus lå fortsatt i søkefeltet, og et nytt søk («bogstad») kom rett fram.
+- Nettleser mot ekte backend (`http://127.0.0.1:5288`): «tøyengata 15» (15A og 15B, «Mente du» med 17A, 17B …), «fro»
+  (Frodes vei og Frognerseterveien først, Frogner til slutt, melding om 80 adresser), «storgata» (melding om 24 adresser).
+- Kappløp mot ekte backend: første enhetshenting ble kunstig forsinket 3 s, andre valg gjort etter 0,3 s. Popupen viste
+  det andre valget og ble stående også etter at det første svaret kom.
+- Ikke testet: utskrift/mobil av bygg-siden (ikke berørt), skjermleser (bare attributtene er sjekket).
+
+## Usikkert
+- Kappløpet er bevist mot ekte backend med et forsinket kall, men ikke mot gammel kode for sammenligning.
+- Ved et adressevalg med flere bygg på samme adresse åpnes popupen for enhetene på det stedet; vi har ikke et eget valg
+  for «det andre bygget». Se `antall_bygg` i kontrakten.
+- Under søk (før svaret kommer) kan en bydel stå først og byttes ut av adresser når svaret kommer; Enter i det øyeblikket
+  velger det som står øverst nå.
+- «Tøyengata 15A» valgt i ekte data ga popup for «Tøyengata 15B» i ett tilfelle (15A har bare en enhet i ny ordning mens
+  kartet viste gammel ordning; kartet henter da nærmeste enhet innen 30 m). Ikke endret; eieren bør vurdere om det er greit.
+
+## Lær dette
+**Kappløp (race condition) og «siste valg vinner»:** når et valg starter en asynkron jobb, kan et tidligere valg bli
+ferdig sist og overstyre det nyeste. Løsningen her er en teller: hvert valg tar et nummer, og etter at svaret kommer
+sjekker vi om nummeret fortsatt er det nyeste. Er det ikke det, kastes svaret.
