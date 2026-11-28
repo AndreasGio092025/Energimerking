@@ -154,6 +154,7 @@ function App() {
     () => filterFeatures(allFeatures, filters),
     [allFeatures, filters]
   );
+  const adresseValgRef = useRef(0);
   const selectedBydel = useMemo(() => findBydel(selectedBydelId), [selectedBydelId]);
   // Ordningen kartet viser nå (i «Enkel bygg» har den et eget valg). Brukes til antall enheter i søkelisten.
   const sokOrdning = viewMode === 'tiles' ? enkelOrdning : aktivOrdning;
@@ -167,6 +168,7 @@ function App() {
   }, [allFeatures, filteredFeatures, selectedFeature]);
 
   const handleBydelSelect = (bydel) => {
+    adresseValgRef.current += 1; // et bydelsvalg overstyrer et adressevalg som ennå henter enheter
     setSelectedBydelId(bydel.id);
   };
 
@@ -174,6 +176,10 @@ function App() {
   // I bydelsvisningen hentes enhetene i en liten sirkel rundt adressen, legges til de lastede
   // enhetene (som radius-søket gjør), og popupen åpnes for en enhet på adressen.
   const handleAdresseSelect = async (treff) => {
+    // Bare det siste valget skal flytte kartet og åpne popup; eldre valg som svarer senere forkastes.
+    adresseValgRef.current += 1;
+    const valgNummer = adresseValgRef.current;
+    const erGammelt = () => adresseValgRef.current !== valgNummer;
     const latitude = Number(treff.lat);
     const longitude = Number(treff.lon);
     const flyHit = () => setFlyTarget({ latitude, longitude, zoom: 17, at: Date.now() });
@@ -188,6 +194,7 @@ function App() {
         radiusInMeters: ADRESSE_RADIUS_METER,
         ordning: ordningVedValg
       });
+      if (erGammelt()) return;
       const state = useStore.getState();
       const aktivNaa = state.viewMode === 'upgrade' ? 'gammel' : state.ordning;
       // Brukeren har byttet ordning eller visning mens vi hentet: ikke bland inn enheter fra feil ordning.
@@ -221,6 +228,7 @@ function App() {
       }
       flyHit();
     } catch (hentFeil) {
+      if (erGammelt()) return;
       setError(extractErrorMessage(hentFeil, 'Kunne ikke hente enhetene på adressen.'));
     }
   };
