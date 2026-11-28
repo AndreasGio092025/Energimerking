@@ -29,15 +29,25 @@ public partial class SokController : ControllerBase
     public async Task<IActionResult> Sok(string? q, string? kommune = "0301", CancellationToken ct = default)
     {
         var tekst = (q ?? "").Trim();
-        if (tekst.Length < MinLengde || tekst.Length > MaksLengde)
-            return BadRequest($"q må være mellom {MinLengde} og {MaksLengde} tegn.");
+        // Tegnsetting og mellomrom teller ikke («---» og «a--» er ugyldige), som i kontrakten.
+        var bokstaverOgSifre = tekst.Count(char.IsLetterOrDigit);
+        if (bokstaverOgSifre < MinLengde || tekst.Length > MaksLengde)
+            return BadRequest($"q må ha minst {MinLengde} bokstaver eller sifre og høyst {MaksLengde} tegn.");
 
         var kommunenummer = string.IsNullOrWhiteSpace(kommune) ? "0301" : kommune.Trim();
         if (!FireSiffer().IsMatch(kommunenummer))
             return BadRequest("kommune må være et kommunenummer med fire siffer, f.eks. 0301.");
 
-        var json = await _service.SokAsync(tekst, kommunenummer, ct);
-        return json == null ? NotFound() : Content(json, "application/json");
+        try
+        {
+            var json = await _service.SokAsync(tekst, kommunenummer, ct);
+            return json == null ? NotFound() : Content(json, "application/json");
+        }
+        catch (Exception ex) when (ct.IsCancellationRequested && ex is OperationCanceledException or Npgsql.NpgsqlException)
+        {
+            // Søkefeltet avbryter forrige søk ved hvert tastetrykk. Det er normalt og skal ikke logges som serverfeil.
+            return new EmptyResult();
+        }
     }
 
     [GeneratedRegex("^[0-9]{4}$")]
