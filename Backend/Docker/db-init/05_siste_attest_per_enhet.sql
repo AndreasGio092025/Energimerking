@@ -12,7 +12,8 @@
 -- (277k rader). Det vil vi ikke gjøre ved hver forespørsel. Oppdater etter ny import:
 --   REFRESH MATERIALIZED VIEW mv_siste_attest_per_enhet;
 -- Rekkefølge og kjøring på nytt: 05 må kjøres før 07 og 08, som bygger på dette viewet.
--- Mot en tom database går det av seg selv (00-09 kjøres i navnerekkefølge ved første oppstart).
+-- Mot en tom database går det av seg selv: filene kjøres i navnerekkefølge ved første oppstart
+-- (... 05, 06, 07, 08, 09, 10, 11; 09 er uavhengig av dette viewet, 10 og 11 bygger på 08).
 -- Mot en database der 07 og 08 allerede er installert FEILER DROP nedenfor (uten CASCADE), fordi
 -- mv_lignende_fordeling, mv_lignende_enheter og mv_enhet_punkt (og mv_enhet_punkt_oversikt under
 -- den) er bygget på viewet. Da må de droppes først:
