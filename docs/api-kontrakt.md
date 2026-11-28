@@ -202,7 +202,8 @@ Hver rad i `ordninger`:
 Har en ordning 0 enheter i sirkelen, er den med med `antall_enheter: 0` og null-tall.
 
 ## Adressesøk (`GET api/sok`)
-Status: godkjent av eieren 2026-11-28.
+Status: godkjent av eieren 2026-11-28; endret etter review samme dag (eierens svar: skrivefeiltreff som «Mente du»,
+æøå-likestilling beholdes, én linje per adresse; se `docs/beslutninger.md`).
 
 Søker i alle adresser med enheter i Oslo, uavhengig av hvilken bydel som er valgt i kartet. Rute i `SokController`;
 returnerer rå JSON fra SQL-funksjonen `adresse_sok_json` i `Backend/Docker/db-init/11_adresse_sok.sql`, bygget på
@@ -213,7 +214,7 @@ Parametre (query):
 
 | Parameter | Type | Betydning |
 |-----------|------|-----------|
-| `q` | tekst | Søketekst, 3–100 tegn etter trimming. Del av adresse («tøyeng», «tøyengata 15») eller postnummer («0557»). Store og små bokstaver er likegyldig. |
+| `q` | tekst | Søketekst, høyst 100 tegn etter trimming, og minst 3 bokstaver eller sifre (tegnsetting og mellomrom teller ikke, så «---» og «a--» er ugyldige). Del av adresse («tøyeng», «tøyengata 15») eller postnummer («0557»). Store og små bokstaver er likegyldig, og ø=o, å=a, æ=ae i både søk og adresse («toyengata» finner «Tøyengata»). |
 | `kommune` | tekst | Kommunenummer, fire siffer. Standard `0301` (Oslo), som er den eneste med data i dag. Står her så andre kommuner kan legges til uten ny kontrakt. |
 
 Ugyldige parametre (for kort eller for lang `q`, `kommune` som ikke er fire siffer) gir HTTP 400 med norsk tekst.
@@ -225,23 +226,26 @@ Toppnivå:
 |------|------|-------|-----------|
 | `q` | tekst | – | Søketeksten som brukt (trimmet). |
 | `kommune` | tekst | – | Kommunenummeret som brukt. |
-| `treff` | liste | – | Maks 10 adresser, sortert: adressen starter med søketeksten først, så adresser der et ord starter med den, så nærmeste likhet (skrivefeil). Innen hver gruppe: gatenavn alfabetisk, så husnummer som tall (2 før 10), så bokstav. Postnummer-søk sorteres på gatenavn og nummer. |
-| `antall_treff` | heltall | adresser | Alle adresser som passer, også de som ikke kom med. |
-| `avkortet` | sann/usann | – | `true` hvis `antall_treff` > 10. |
+| `treff` | liste | – | Maks 10 adresser. Først *vanlige treff*: adressen starter med søketeksten, så adresser der et ord starter med den; innen hver gruppe gatenavn alfabetisk, så husnummer som tall (2 før 10), så bokstav. Postnummer-søk sorteres på gatenavn og nummer. Er det færre enn 10 vanlige treff, fylles listen med *forslag* (skrivefeil, `forslag: true`), sortert på likhet med søketeksten, mest lik først. |
+| `antall_treff` | heltall | adresser | Alle *vanlige treff*, også de som ikke kom med. Forslag telles aldri. |
+| `avkortet` | sann/usann | – | `true` hvis `antall_treff` > 10 (det finnes vanlige treff som ikke kom med). |
 
-Hvert element i `treff` (én adresse, ikke én enhet):
+Hvert element i `treff` (én adresse, ikke én enhet og ikke ett bygg: har flere bygningsnumre samme adresse, er det én
+linje med enhetene summert):
 
 | Felt | Type | Enhet | Betydning |
 |------|------|-------|-----------|
-| `id` | tekst | – | Stabil, ikke-personlig nøkkel (hash av kommune, bygningsnummer og adresse), brukes bare til React. |
+| `id` | tekst | – | Stabil, ikke-personlig nøkkel (hash av kommune og adresse), brukes bare til React. |
+| `forslag` | sann/usann | – | `true` for skrivefeiltreff (vises som «Mente du …»), `false` for vanlige treff. |
 | `adresse` | tekst | – | F.eks. "Tøyengata 15B". |
 | `postnummer` | tekst eller null | – | Fire siffer fra siste attest; null hvis Enova mangler det. |
 | `poststed` | tekst eller null | – | Som hos Enova, f.eks. "OSLO". |
 | `kommunenummer` | tekst | – | "0301". |
-| `bygningsnummer` | tekst | – | Byggets nasjonale id (til «Vis bygget» og «Enkel bygg»). |
+| `bygningsnummer` | tekst | – | Byggets nasjonale id (til «Vis bygget» og «Enkel bygg»). Har adressen flere bygg: bygget med flest enheter på adressen. |
+| `antall_bygg` | heltall | bygg | Antall bygningsnumre med denne adressen (oftest 1). |
 | `lat`, `lon` | desimaltall | grader (WGS84) | Kartpunkt for adressen: punktet flest av enhetene på adressen har. Adresser uten kartpunkt er ikke med. |
-| `antall_enheter_gammel` | heltall | enheter | Enheter på adressen med siste attest i gammel ordning (før 2026). 0 hvis ingen. |
-| `antall_enheter_ny` | heltall | enheter | Enheter på adressen med siste attest i ny ordning (fra 2026). 0 hvis ingen. |
+| `antall_enheter_gammel` | heltall | enheter | Enheter på adressen (alle bygg) med siste attest i gammel ordning (før 2026). 0 hvis ingen. |
+| `antall_enheter_ny` | heltall | enheter | Enheter på adressen (alle bygg) med siste attest i ny ordning (fra 2026). 0 hvis ingen. |
 
 Ingen treff gir `treff: []`, `antall_treff: 0` og HTTP 200.
 
@@ -254,11 +258,13 @@ Eksempel (forkortet):
   "treff": [
     {
       "id": "a1b2c3d4",
+      "forslag": false,
       "adresse": "Tøyengata 15B",
       "postnummer": "0578",
       "poststed": "OSLO",
       "kommunenummer": "0301",
       "bygningsnummer": "80123456",
+      "antall_bygg": 1,
       "lat": 59.9152,
       "lon": 10.7721,
       "antall_enheter_gammel": 12,

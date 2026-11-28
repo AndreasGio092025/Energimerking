@@ -2,6 +2,17 @@
 
 Kort logg over valg som er viktige eller dyre å endre. Nyeste øverst.
 
+## 2026-11-28: Adressesøk for hele Oslo (eieren)
+**Beslutning:**
+- Søket bruker bare egne data: adresse, postnummer og bydelsnavn. Ingen ekstern stedsnavntjeneste (stedsnavn som «Majorstuen» gir ikke treff).
+- Velges et adressetreff i «Bydeler i Oslo», flyr kartet dit og henter enhetene i 300 m rundt adressen (samme innfletting som radius-søket).
+- Søket likestiller ø/o, å/a og æ/ae, så «toyengata» finner «Tøyengata».
+- Skrivefeiltreff vises bare som forslag («Mente du …») når det er færre enn 10 vanlige treff, sortert på likhet. De telles ikke i `antall_treff` og gir aldri meldingen om at det finnes flere treff.
+- Én linje per adresse. Har flere bygningsnumre samme adresse (f.eks. «Torggata 11»), summeres enhetene, og kartet bruker punktet og bygget med flest enheter.
+- Kjent feil med klyngetall som vokser etter radius-søk (og nå også etter adressevalg) rettes som egen jobb.
+
+**Hvorfor:** Søket skal finne det brukeren mener uten å kreve riktig æøå, uten å drukne vanlige treff i skrivefeilstøy, og uten like linjer som ikke kan skilles.
+
 ## 2026-11-19: «Enkel bygg» per bygg og aldersprioritet etter kohort (eieren)
 **Beslutning:**
 - Laget «Per bygg» i «Enkel bygg» henter bygningskategori og byggeår fra byggets siste attest **innen valgt ordning**, ikke på tvers av ordningene.
