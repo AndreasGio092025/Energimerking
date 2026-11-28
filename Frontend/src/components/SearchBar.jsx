@@ -25,8 +25,8 @@ function antallTekst(treff, ordning) {
   const aktivNavn = ordning === 'ny' ? 'ny' : 'gammel';
   const annenNavn = ordning === 'ny' ? 'gammel' : 'ny';
   if (aktiv > 0) return `${enhetTekst(aktiv)} (${aktivNavn} ordning)`;
-  if (annen > 0) return `Ingen enheter i ${aktivNavn} ordning – ${annen} i ${annenNavn}`;
-  return 'Ingen enheter';
+  if (annen > 0) return `Ingen enheter i ${aktivNavn} ordning – ${enhetTekst(annen)} i ${annenNavn} ordning`;
+  return 'Ingen enheter registrert';
 }
 
 function SearchBar({ ordning, onAdresseSelect, onBydelSelect }) {
@@ -99,7 +99,7 @@ function SearchBar({ ordning, onAdresseSelect, onBydelSelect }) {
   } else if (sok.status === 'feil') {
     melding = 'Kunne ikke søke akkurat nå. Prøv igjen om litt.';
   } else if (sok.status === 'ferdig' && adresser.length === 0 && bydeler.length === 0) {
-    melding = 'Fant ingen adresser.';
+    melding = 'Fant ingen adresser som passer.';
   }
 
   return (
@@ -167,7 +167,7 @@ function SearchBar({ ordning, onAdresseSelect, onBydelSelect }) {
               })}
               {avkortet && (
                 <div className="suggestions-empty suggestions-note">
-                  Det finnes flere treff ({sok.data.antall_treff} adresser). Skriv mer av adressen for å snevre inn.
+                  Det er flere treff ({sok.data.antall_treff} adresser). Skriv mer av adressen for å begrense søket.
                 </div>
               )}
               {!harRader && melding && <div className="suggestions-empty" role="status">{melding}</div>}
