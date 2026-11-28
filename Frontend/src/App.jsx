@@ -52,6 +52,18 @@ function mergeFeaturesById(existingFeatures, incomingFeatures) {
   return Array.from(merged.values());
 }
 
+// «Tøyengata 15A har ingen enheter i gammel ordning (1 enhet i ny ordning). Bytt ordning for å se den.»
+function ingenEnheterTekst(treff, ordning) {
+  const navn = ordning === 'ny' ? 'ny' : 'gammel';
+  const annenNavn = ordning === 'ny' ? 'gammel' : 'ny';
+  const antallAnnen = Number(ordning === 'ny' ? treff.antall_enheter_gammel : treff.antall_enheter_ny) || 0;
+  if (antallAnnen > 0) {
+    const enheter = antallAnnen === 1 ? '1 enhet' : `${antallAnnen} enheter`;
+    return `${treff.adresse} har ingen enheter i ${navn} ordning (${enheter} i ${annenNavn} ordning). Bytt ordning for å se ${antallAnnen === 1 ? 'den' : 'dem'}.`;
+  }
+  return `Fant ingen enheter på ${treff.adresse} i kartet akkurat nå.`;
+}
+
 function App() {
   const theme = useStore((state) => state.theme);
   const selectedFeature = useStore((state) => state.selectedFeature);
@@ -155,6 +167,11 @@ function App() {
     [allFeatures, filters]
   );
   const adresseValgRef = useRef(0);
+  // Rolig beskjed (ikke feil) når valgt adresse ikke har enheter i ordningen kartet viser.
+  const [adresseBeskjed, setAdresseBeskjed] = useState('');
+  useEffect(() => {
+    setAdresseBeskjed('');
+  }, [aktivOrdning]);
   const selectedBydel = useMemo(() => findBydel(selectedBydelId), [selectedBydelId]);
   // Ordningen kartet viser nå (i «Enkel bygg» har den et eget valg). Brukes til antall enheter i søkelisten.
   const sokOrdning = viewMode === 'tiles' ? enkelOrdning : aktivOrdning;
@@ -168,6 +185,7 @@ function App() {
   }, [allFeatures, filteredFeatures, selectedFeature]);
 
   const handleBydelSelect = (bydel) => {
+    setAdresseBeskjed('');
     adresseValgRef.current += 1; // et bydelsvalg overstyrer et adressevalg som ennå henter enheter
     setSelectedBydelId(bydel.id);
   };
@@ -178,6 +196,7 @@ function App() {
   const handleAdresseSelect = async (treff) => {
     // Bare det siste valget skal flytte kartet og åpne popup; eldre valg som svarer senere forkastes.
     adresseValgRef.current += 1;
+    setAdresseBeskjed('');
     const valgNummer = adresseValgRef.current;
     const erGammelt = () => adresseValgRef.current !== valgNummer;
     const latitude = Number(treff.lat);
@@ -215,16 +234,16 @@ function App() {
           };
         })
         .sort((left, right) => left.avstand - right.avstand);
-      // Helst en enhet med akkurat denne adressen; ellers nærmeste enhet rett ved punktet.
-      const valgt =
-        kandidater.find((item) => item.samme) ||
-        kandidater.find((item) => item.avstand <= 30) ||
-        null;
+      // Bare en enhet med akkurat denne adressen. Aldri en nabo: en annen adresse skal ikke få popup.
+      const valgt = kandidater.find((item) => item.samme) || null;
 
       setAllFeatures(mergeFeaturesById(state.allFeatures, normalized.features));
       if (valgt) {
         setSelectedFeature(valgt.feature);
         setSearchSelection({ featureId: valgt.feature.id, selectedAt: Date.now() });
+      } else {
+        setSearchSelection(null); // lukker en gammel popup, så den ikke står ved siden av beskjeden
+        setAdresseBeskjed(ingenEnheterTekst(treff, ordningVedValg));
       }
       flyHit();
     } catch (hentFeil) {
@@ -340,7 +359,13 @@ function App() {
                 <div className="toast-copy">{error}</div>
               </div>
             )}
-          {isEmpty && (
+          {adresseBeskjed && !error && (
+              <div className="toast toast-empty" role="status">
+                <div className="toast-title">Ingen enheter å vise</div>
+                <div className="toast-copy">{adresseBeskjed}</div>
+              </div>
+            )}
+          {isEmpty && !adresseBeskjed && (
               <div className="toast toast-empty" role="status">
                 <div className="toast-title">{emptyTitle}</div>
                 <div className="toast-copy">{emptyCopy}</div>
