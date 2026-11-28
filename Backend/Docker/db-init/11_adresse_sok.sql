@@ -220,7 +220,7 @@ ANALYZE mv_adresse_sok;
 -- Fire siffer = postnummer-søk: alle adresser i postnummeret, sortert på gatenavn og nummer.
 --
 -- Forslag (forslag = true, «Mente du …»): skrivefeiltreff via likhet (pg_trgm). De tas bare med når
--- det er færre enn 10 vanlige treff, fyller listen opp til 10, og sorteres på likhet (avrundet til én
+-- det er færre enn 10 vanlige treff, kommer etter dem med inntil 5 (aldri mer enn 10 linjer til sammen), og sorteres på likhet (avrundet til én
 -- desimal, så nesten like treff faller sammen og alfabetet avgjør). De telles ALDRI i antall_treff
 -- og gir aldri avkortet = true: ellers ville «tøyengata 15» (to vanlige treff) meldt om 68 treff
 -- fordi skrivefeilstøy ble talt med. Har brukeren skrevet noe som finnes, er forslagene bare støy
@@ -296,7 +296,7 @@ BEGIN
                    'kommunenummer', t.kommunenummer, 'bygningsnummer', t.bygningsnummer,
                    'antall_bygg', t.antall_bygg, 'lat', t.lat, 'lon', t.lon,
                    'antall_enheter_gammel', t.antall_enheter_gammel,
-                   'antall_enheter_ny', t.antall_enheter_ny) ORDER BY t.rn) FILTER (WHERE t.rn <= 10), '[]'::json),
+                   'antall_enheter_ny', t.antall_enheter_ny) ORDER BY t.rn) FILTER (WHERE t.rn <= 10 AND (NOT t.forslag OR t.rn <= v_n + 5)), '[]'::json),
                -- Bare vanlige treff telles; forslag er aldri med.
                'antall_treff', v_n,
                'avkortet', v_n > 10)
