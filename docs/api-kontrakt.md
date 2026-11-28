@@ -226,7 +226,7 @@ Toppnivå:
 |------|------|-------|-----------|
 | `q` | tekst | – | Søketeksten som brukt (trimmet). |
 | `kommune` | tekst | – | Kommunenummeret som brukt. |
-| `treff` | liste | – | Maks 10 adresser. Først *vanlige treff*: adressen starter med søketeksten, så adresser der et ord starter med den; innen hver gruppe gatenavn alfabetisk, så husnummer som tall (2 før 10), så bokstav. Postnummer-søk sorteres på gatenavn og nummer. Er det færre enn 10 vanlige treff, fylles listen med *forslag* (skrivefeil, `forslag: true`), sortert på likhet med søketeksten, mest lik først. |
+| `treff` | liste | – | Maks 10 adresser. Først *vanlige treff*: adressen starter med søketeksten, så adresser der et ord starter med den; innen hver gruppe gatenavn alfabetisk, så husnummer som tall (2 før 10), så bokstav. Postnummer-søk sorteres på gatenavn og nummer. Er det færre enn 10 vanlige treff, kommer det etter dem inntil 5 *forslag* (skrivefeil, `forslag: true`), men aldri mer enn 10 linjer til sammen. Forslagene sorteres på likhet med søketeksten, mest lik først. |
 | `antall_treff` | heltall | adresser | Alle *vanlige treff*, også de som ikke kom med. Forslag telles aldri. |
 | `avkortet` | sann/usann | – | `true` hvis `antall_treff` > 10 (det finnes vanlige treff som ikke kom med). |
 
@@ -241,10 +241,10 @@ linje med enhetene summert):
 | `postnummer` | tekst eller null | – | Fire siffer fra siste attest; null hvis Enova mangler det. |
 | `poststed` | tekst eller null | – | Som hos Enova, f.eks. "OSLO". |
 | `kommunenummer` | tekst | – | "0301". |
-| `bygningsnummer` | tekst | – | Byggets nasjonale id (til «Vis bygget» og «Enkel bygg»). Har adressen flere bygg: bygget med flest enheter på adressen. |
+| `bygningsnummer` | tekst | – | Byggets nasjonale id (til «Vis bygget» og «Enkel bygg»). Har adressen flere bygg: bygget med flest enheter på adressen blant byggene med kartpunkt (ved likhet laveste bygningsnummer). |
 | `antall_bygg` | heltall | bygg | Antall bygningsnumre med denne adressen (oftest 1). |
-| `lat`, `lon` | desimaltall | grader (WGS84) | Kartpunkt for adressen: punktet flest av enhetene på adressen har. Adresser uten kartpunkt er ikke med. |
-| `antall_enheter_gammel` | heltall | enheter | Enheter på adressen (alle bygg) med siste attest i gammel ordning (før 2026). 0 hvis ingen. |
+| `lat`, `lon` | desimaltall | grader (WGS84) | Kartpunkt for adressen: punktet flest av enhetene i bygget over (`bygningsnummer`) har, så punkt og bygg peker på samme bygning. Adresser der ingen bygg har kartpunkt er ikke med. |
+| `antall_enheter_gammel` | heltall | enheter | Enheter på adressen (alle bygg, også bygg uten kartpunkt) med siste attest i gammel ordning (før 2026). 0 hvis ingen. Kan derfor være litt høyere enn det kartet viser ved punktet (godkjent av eieren 2026-11-28). |
 | `antall_enheter_ny` | heltall | enheter | Enheter på adressen (alle bygg) med siste attest i ny ordning (fra 2026). 0 hvis ingen. |
 
 Ingen treff gir `treff: []`, `antall_treff: 0` og HTTP 200.
