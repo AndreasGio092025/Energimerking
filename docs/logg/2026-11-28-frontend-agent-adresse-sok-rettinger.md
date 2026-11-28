@@ -44,7 +44,7 @@ popupen stjeler ikke lenger fokus fra søkefeltet.
 - Under søk (før svaret kommer) kan en bydel stå først og byttes ut av adresser når svaret kommer; Enter i det øyeblikket
   velger det som står øverst nå.
 - «Tøyengata 15A» valgt i ekte data ga popup for «Tøyengata 15B» i ett tilfelle (15A har bare en enhet i ny ordning mens
-  kartet viste gammel ordning; kartet henter da nærmeste enhet innen 30 m). Ikke endret; eieren bør vurdere om det er greit.
+  kartet viste gammel ordning; kartet henter da nærmeste enhet innen 30 m). LØST: avstands-fallbacken er fjernet, se tillegget under.
 
 ## Lær dette
 **Kappløp (race condition) og «siste valg vinner»:** når et valg starter en asynkron jobb, kan et tidligere valg bli
@@ -63,3 +63,14 @@ sjekker vi om nummeret fortsatt er det nyeste. Er det ikke det, kastes svaret.
   for 15A (tar noen sekunder); «Bogstadveien 1» gir popup som før. `npm run build` grønt, `Frontend/dist` satt tilbake.
 - **Usikkert:** er den valgte adressen ikke i ordningen og tellene i treffet er 0 for begge, står en nøytral tekst
   om at ingen enheter ble funnet i kartet.
+
+## Tillegg 2: mellomrom, beskjed, gammelt valg, skjermleser, antall bygg
+1. **Mellomrom:** adresser sammenlignes med `normaliserAdresse` (ett mellomrom mellom ordene, trim, små bokstaver), som SQL. «Jacob Aalls gate  1A» (to mellomrom) skal da få popup.
+2. **Riktig beskjed:** «har ingen enheter i X ordning» sies bare når treffets tall for X er 0. Er det over 0 uten at adressen ble funnet blant de hentede enhetene, står «Fant ikke enhetene på {adresse} i kartet.»
+3. **Gammelt valg:** uten popup nullstilles `selectedFeature`, og `searchSelection` får et nytt objekt med `featureId: null` hver gang, slik at `MapView` lukker alle åpne popuper (også fra kartklikk), også ved to slike valg på rad.
+4. **Skjermleser:** «Søker …», «Fant ingen adresser …», meldingen om flere treff og «Mente du»-hintet leses opp via en `aria-live="polite"`-region (`role="status"`, skjult for øyet) utenfor listboksen. De synlige meldingene er `aria-hidden`. Regionen finnes hele tiden, så endringer leses opp.
+5. **Antall bygg:** `antall_bygg` over 1 vises sist på raden, f.eks. «0557 Oslo · 6 enheter (gammel ordning) · 2 bygg».
+Eksempeldata: maks 5 forslag, og «Sannergata 12» ligger i to bygg (`antall_bygg` 2).
+
+**Testet (eksempeldata):** «Sannergata 12» viser «2 bygg»; «Tøyengata 30» i ny ordning gir riktig beskjed uten popup; popup fra kartklikk lukkes ved et valg uten treff; `npm run build` grønt.
+**Ikke testet mot ekte backend:** `http://127.0.0.1:5288` svarte ikke (alle kall tidsavbrudd etter 15–20 s, porten lyttet), så «Jacob Aalls gate 1A» og «Torggata 11» i ekte data gjenstår. Koden for mellomrom er ikke kjørt mot ekte data.

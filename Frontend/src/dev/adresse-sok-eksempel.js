@@ -5,6 +5,7 @@
 import { eksempelEnheterRaa, EKSTRA_ADRESSER } from './enheter-eksempel.js';
 
 const MAKS_TREFF = 10;
+const MAKS_FORSLAG = 5;
 let adresser = null;
 
 function normaliser(tekst) {
@@ -83,7 +84,7 @@ export async function eksempelAdresseSok(sokTekst) {
         .map((treff) => ({ treff, d: avstand(q, normaliser(treff.adresse).slice(0, q.length)) }))
         .filter((item) => item.d <= 2)
         .sort((a, b) => a.d - b.d || a.treff.adresse.localeCompare(b.treff.adresse, 'nb', { numeric: true }))
-        .slice(0, MAKS_TREFF - vist.length)
+        .slice(0, Math.min(MAKS_FORSLAG, MAKS_TREFF - vist.length))
         .map((item) => ({ ...item.treff, forslag: true }))
     : [];
   return {

@@ -53,15 +53,23 @@ function mergeFeaturesById(existingFeatures, incomingFeatures) {
 }
 
 // «Tøyengata 15A har ingen enheter i gammel ordning (1 enhet i ny ordning). Bytt ordning for å se den.»
+// Samme mellomromsregel som SQL: små bokstaver og ett mellomrom mellom ordene.
+function normaliserAdresse(tekst) {
+  return String(tekst || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 function ingenEnheterTekst(treff, ordning) {
   const navn = ordning === 'ny' ? 'ny' : 'gammel';
   const annenNavn = ordning === 'ny' ? 'gammel' : 'ny';
+  const antallValgt = Number(ordning === 'ny' ? treff.antall_enheter_ny : treff.antall_enheter_gammel) || 0;
   const antallAnnen = Number(ordning === 'ny' ? treff.antall_enheter_gammel : treff.antall_enheter_ny) || 0;
-  if (antallAnnen > 0) {
+  // Bare når treffet selv sier 0 i denne ordningen. Ellers er enhetene ikke funnet i kartet (nøytral tekst).
+  if (antallValgt === 0 && antallAnnen > 0) {
     const enheter = antallAnnen === 1 ? '1 enhet' : `${antallAnnen} enheter`;
     return `${treff.adresse} har ingen enheter i ${navn} ordning (${enheter} i ${annenNavn} ordning). Bytt ordning for å se ${antallAnnen === 1 ? 'den' : 'dem'}.`;
   }
-  return `Fant ingen enheter på ${treff.adresse} i kartet akkurat nå.`;
+  if (antallValgt === 0) return `${treff.adresse} har ingen enheter i ${navn} ordning.`;
+  return `Fant ikke enhetene på ${treff.adresse} i kartet.`;
 }
 
 function App() {
@@ -220,7 +228,7 @@ function App() {
       if (state.viewMode === 'tiles' || aktivNaa !== ordningVedValg) return;
 
       const normalized = normalizeEnhetPunkter(payload);
-      const adresseNavn = String(treff.adresse || '').trim().toLowerCase();
+      const adresseNavn = normaliserAdresse(treff.adresse);
       const kandidater = normalized.features
         .map((feature) => {
           const [featureLongitude, featureLatitude] = feature.geometry.coordinates;
@@ -230,7 +238,7 @@ function App() {
               { latitude, longitude },
               { latitude: Number(featureLatitude), longitude: Number(featureLongitude) }
             ),
-            samme: String(feature.properties.adresse || '').trim().toLowerCase() === adresseNavn
+            samme: normaliserAdresse(feature.properties.adresse) === adresseNavn
           };
         })
         .sort((left, right) => left.avstand - right.avstand);
@@ -242,7 +250,9 @@ function App() {
         setSelectedFeature(valgt.feature);
         setSearchSelection({ featureId: valgt.feature.id, selectedAt: Date.now() });
       } else {
-        setSearchSelection(null); // lukker en gammel popup, så den ikke står ved siden av beskjeden
+        // Nullstill forrige valg og lukk alle åpne popuper (også fra klikk i kartet). Nytt objekt hver gang, så kartet reagerer.
+        setSelectedFeature(null);
+        setSearchSelection({ featureId: null, selectedAt: Date.now() });
         setAdresseBeskjed(ingenEnheterTekst(treff, ordningVedValg));
       }
       flyHit();
