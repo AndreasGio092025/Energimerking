@@ -19,6 +19,10 @@ function enhetTekst(antall) {
 }
 
 // Én linje om antall enheter i ordningen kartet viser nå. Tallene er enheter (ikke bygg eller attester).
+function byggTekst(treff) {
+  return treff.antall_bygg > 1 ? `${treff.antall_bygg} bygg` : '';
+}
+
 function antallTekst(treff, ordning) {
   const aktiv = ordning === 'ny' ? treff.antall_enheter_ny : treff.antall_enheter_gammel;
   const annen = ordning === 'ny' ? treff.antall_enheter_gammel : treff.antall_enheter_ny;
@@ -173,13 +177,22 @@ function SearchBar({ ordning, onAdresseSelect, onBydelSelect }) {
         <span className="suggestion-dot" />
         <span className="suggestion-copy">
           <strong>{erBydel ? rad.bydel.name : treff.adresse}</strong>
-          <small>{erBydel ? 'Bydel i Oslo' : [sted, antallTekst(treff, ordning)].filter(Boolean).join(' · ')}</small>
+          <small>{erBydel ? 'Bydel i Oslo' : [sted, antallTekst(treff, ordning), byggTekst(treff)].filter(Boolean).join(' · ')}</small>
         </span>
       </div>
     );
   };
 
   const panelApent = open && Boolean(q);
+  // Samme tekst som de synlige meldingene, i en region som alltid finnes, så skjermleseren leser den opp.
+  const livetekst = !panelApent
+    ? ''
+    : [
+        harRader && sok.status === 'soker' ? 'Søker …' : !harRader ? melding : '',
+        harRader && sok.status === 'feil' ? melding : '',
+        avkortet ? `Det er flere treff (${sok.data.antall_treff} adresser). Skriv mer av adressen for å begrense søket.` : '',
+        forslagRader.length > 0 ? 'Mente du: forslag står nederst i listen.' : ''
+      ].filter(Boolean).join(' ');
 
   return (
     <div className="search-layout">
@@ -217,6 +230,7 @@ function SearchBar({ ordning, onAdresseSelect, onBydelSelect }) {
             )}
           </div>
 
+          <div className="sr-only" role="status" aria-live="polite">{livetekst}</div>
           {panelApent && (
             <div className="suggestions-panel" id={listeId} role="listbox" aria-label="Søkeforslag">
               {forsteRader.map(visRad)}
@@ -227,13 +241,13 @@ function SearchBar({ ordning, onAdresseSelect, onBydelSelect }) {
                 </div>
               )}
               {avkortet && (
-                <div className="suggestions-empty suggestions-note" role="presentation">
+                <div className="suggestions-empty suggestions-note" aria-hidden="true">
                   Det er flere treff ({sok.data.antall_treff} adresser). Skriv mer av adressen for å begrense søket.
                 </div>
               )}
-              {!harRader && melding && <div className="suggestions-empty" role="presentation">{melding}</div>}
-              {harRader && sok.status === 'soker' && <div className="suggestions-empty suggestions-note" role="presentation">Søker …</div>}
-              {harRader && sok.status === 'feil' && <div className="suggestions-empty suggestions-note" role="presentation">{melding}</div>}
+              {!harRader && melding && <div className="suggestions-empty" aria-hidden="true">{melding}</div>}
+              {harRader && sok.status === 'soker' && <div className="suggestions-empty suggestions-note" aria-hidden="true">Søker …</div>}
+              {harRader && sok.status === 'feil' && <div className="suggestions-empty suggestions-note" aria-hidden="true">{melding}</div>}
             </div>
           )}
         </div>

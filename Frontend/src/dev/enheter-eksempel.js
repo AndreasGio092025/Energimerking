@@ -88,6 +88,8 @@ export const EKSTRA_ADRESSER = [
   { adresse: 'Bogstadveien 34', postnummer: '0355', lat: 59.9301, lon: 10.7117, bygningsnummer: '80123459', gammel: 0, ny: 3 },
   { adresse: 'Sannergata 8', postnummer: '0557', lat: 59.9248, lon: 10.7609, bygningsnummer: '80123460', gammel: 5, ny: 1 },
   { adresse: 'Sannergata 12', postnummer: '0557', lat: 59.9251, lon: 10.7621, bygningsnummer: '80123461', gammel: 4, ny: 0 },
+  // Samme adresse i to bygg (gir antall_bygg 2 i søket)
+  { adresse: 'Sannergata 12', postnummer: '0557', lat: 59.9252, lon: 10.7623, bygningsnummer: '80123464', gammel: 2, ny: 1 },
   { adresse: 'Frognerveien 10', postnummer: '0257', lat: 59.9170, lon: 10.7090, bygningsnummer: '80123462', gammel: 7, ny: 1 },
   { adresse: 'Frognerveien 22', postnummer: '0257', lat: 59.9174, lon: 10.7061, bygningsnummer: '80123463', gammel: 5, ny: 2 }
 ];
