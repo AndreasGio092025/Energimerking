@@ -66,6 +66,16 @@ export async function fetchEnhetPunkter({ latitude, longitude, radiusInMeters, o
   }, options);
 }
 
+// Adressesøk for hele Oslo (docs/api-kontrakt.md, «Adressesøk»). `kommune` utelates: standard er Oslo.
+// Med ?eksempel=enheter brukes oppdiktede testadresser, så søket kan prøves uten backend.
+export async function fetchAdresseSok(q, options = {}) {
+  if (eksempelNavn()) {
+    const { eksempelAdresseSok } = await import('../dev/adresse-sok-eksempel.js');
+    return eksempelAdresseSok(q);
+  }
+  return getJson('/sok', { q }, options);
+}
+
 export async function fetchEnhetStatistikk({ latitude, longitude, radiusInMeters }, options = {}) {
   if (eksempelNavn()) {
     const { eksempelStatistikk } = await import('../dev/enheter-eksempel.js');
