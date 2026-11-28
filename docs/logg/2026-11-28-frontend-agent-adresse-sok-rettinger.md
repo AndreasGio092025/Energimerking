@@ -50,3 +50,16 @@ popupen stjeler ikke lenger fokus fra søkefeltet.
 **Kappløp (race condition) og «siste valg vinner»:** når et valg starter en asynkron jobb, kan et tidligere valg bli
 ferdig sist og overstyre det nyeste. Løsningen her er en teller: hvert valg tar et nummer, og etter at svaret kommer
 sjekker vi om nummeret fortsatt er det nyeste. Er det ikke det, kastes svaret.
+
+## Tillegg: adressevalg åpner aldri popup for en annen adresse
+- **Årsak:** `handleAdresseSelect` falt tilbake til nærmeste enhet innen 30 m. Tøyengata 15A har bare 1 enhet i ny ordning,
+  så med gammel ordning aktiv ble 15B (15 m unna) valgt.
+- **Rettet:** avstands-fallbacken er fjernet; popup åpnes bare for en enhet med nøyaktig samme adresse. Finnes ingen,
+  flyr kartet likevel til adressen, en gammel popup lukkes (`setSearchSelection(null)`, `MapView.jsx` lukker popupen), og
+  en rolig melding (`toast-empty`, ikke rød feil) vises: «Tøyengata 15A har ingen enheter i gammel ordning (1 enhet i ny
+  ordning). Bytt ordning for å se den.» Tallene kommer fra `antall_enheter_gammel`/`antall_enheter_ny` i søketreffet.
+  Meldingen forsvinner ved neste adresse- eller bydelsvalg og når ordningen byttes.
+- **Testet mot ekte backend:** «Tøyengata 15A» med gammel ordning gir melding og ingen popup; med ny ordning åpnes popup
+  for 15A (tar noen sekunder); «Bogstadveien 1» gir popup som før. `npm run build` grønt, `Frontend/dist` satt tilbake.
+- **Usikkert:** er den valgte adressen ikke i ordningen og tellene i treffet er 0 for begge, står en nøytral tekst
+  om at ingen enheter ble funnet i kartet.

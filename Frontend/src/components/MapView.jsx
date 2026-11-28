@@ -2141,7 +2141,12 @@ function MapView({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !searchSelection?.featureId) return undefined;
+    if (!map) return undefined;
+    if (!searchSelection?.featureId) {
+      // Adressevalg uten enheter i valgt ordning: lukk popupen fra forrige valg.
+      popupRef.current?.remove();
+      return undefined;
+    }
 
     const visPopup = () => {
     const searchedFeature = findFeatureById(
