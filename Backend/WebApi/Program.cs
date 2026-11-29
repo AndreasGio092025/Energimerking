@@ -27,6 +27,7 @@ builder.Services.AddScoped<EnergimerkingService>();
 builder.Services.AddScoped<WebApi.Services.TileService>();
 builder.Services.AddScoped<WebApi.Services.ByggOversiktService>();
 builder.Services.AddScoped<WebApi.Services.EnheterService>();
+builder.Services.AddScoped<WebApi.Services.SokService>();
 builder.Services.AddHttpClient();
 builder.Services.AddMemoryCache();
 

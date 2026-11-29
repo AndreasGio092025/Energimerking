@@ -4,10 +4,13 @@ import Sidebar from './components/Sidebar.jsx';
 import SearchBar from './components/SearchBar.jsx';
 import { brukerEksempelData, fetchEnhetPunkter } from './services/api.js';
 import { useStore } from './store/useStore.js';
-import { buildInitialFilterBounds, filterFeatures, getSearchSuggestions } from './utils/filtering.js';
+import { buildInitialFilterBounds, filterFeatures } from './utils/filtering.js';
 import { normalizeEnhetPunkter } from './utils/enheter.js';
 import { findBydel } from './utils/osloBydeler.js';
 import './styles/app.css';
+
+// Radius rundt en valgt adresse når enhetene hentes til bydelsvisningen.
+const ADRESSE_RADIUS_METER = 300;
 
 function toRadians(degrees) {
   return (degrees * Math.PI) / 180;
@@ -49,9 +52,28 @@ function mergeFeaturesById(existingFeatures, incomingFeatures) {
   return Array.from(merged.values());
 }
 
+// «Tøyengata 15A har ingen enheter i gammel ordning (1 enhet i ny ordning). Bytt ordning for å se den.»
+// Samme mellomromsregel som SQL: små bokstaver og ett mellomrom mellom ordene.
+function normaliserAdresse(tekst) {
+  return String(tekst || '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function ingenEnheterTekst(treff, ordning) {
+  const navn = ordning === 'ny' ? 'ny' : 'gammel';
+  const annenNavn = ordning === 'ny' ? 'gammel' : 'ny';
+  const antallValgt = Number(ordning === 'ny' ? treff.antall_enheter_ny : treff.antall_enheter_gammel) || 0;
+  const antallAnnen = Number(ordning === 'ny' ? treff.antall_enheter_gammel : treff.antall_enheter_ny) || 0;
+  // Bare når treffet selv sier 0 i denne ordningen. Ellers er enhetene ikke funnet i kartet (nøytral tekst).
+  if (antallValgt === 0 && antallAnnen > 0) {
+    const enheter = antallAnnen === 1 ? '1 enhet' : `${antallAnnen} enheter`;
+    return `${treff.adresse} har ingen enheter i ${navn} ordning (${enheter} i ${annenNavn} ordning). Bytt ordning for å se ${antallAnnen === 1 ? 'den' : 'dem'}.`;
+  }
+  if (antallValgt === 0) return `${treff.adresse} har ingen enheter i ${navn} ordning.`;
+  return `Fant ikke enhetene på ${treff.adresse} i kartet.`;
+}
+
 function App() {
   const theme = useStore((state) => state.theme);
-  const searchQuery = useStore((state) => state.searchQuery);
   const selectedFeature = useStore((state) => state.selectedFeature);
   const selectedBydelId = useStore((state) => state.selectedBydelId);
   const nearby = useStore((state) => state.nearby);
@@ -68,9 +90,12 @@ function App() {
   const setAllFeatures = useStore((state) => state.setAllFeatures);
   const setSelectedFeature = useStore((state) => state.setSelectedFeature);
   const setNearby = useStore((state) => state.setNearby);
-  const setSearchQuery = useStore((state) => state.setSearchQuery);
   const [isSearchingNearby, setIsSearchingNearby] = useState(false);
   const [searchSelection, setSearchSelection] = useState(null);
+  // Kartet flyr hit når brukeren velger en adresse i søket: { latitude, longitude, zoom, at }.
+  const [flyTarget, setFlyTarget] = useState(null);
+  const enkelOrdning = useStore((state) => state.enkelOrdning);
+  const setSelectedBydelId = useStore((state) => state.setSelectedBydelId);
   const bydelCacheRef = useRef(new Map());
   // Oppgraderingsprioritet bygger på gammel ordning; ellers følger kartet valget i panelet.
   const aktivOrdning = viewMode === 'upgrade' ? 'gammel' : ordning;
@@ -149,11 +174,15 @@ function App() {
     () => filterFeatures(allFeatures, filters),
     [allFeatures, filters]
   );
+  const adresseValgRef = useRef(0);
+  // Rolig beskjed (ikke feil) når valgt adresse ikke har enheter i ordningen kartet viser.
+  const [adresseBeskjed, setAdresseBeskjed] = useState('');
+  useEffect(() => {
+    setAdresseBeskjed('');
+  }, [aktivOrdning]);
   const selectedBydel = useMemo(() => findBydel(selectedBydelId), [selectedBydelId]);
-  const suggestions = useMemo(
-    () => getSearchSuggestions(allFeatures, searchQuery),
-    [allFeatures, searchQuery]
-  );
+  // Ordningen kartet viser nå (i «Enkel bygg» har den et eget valg). Brukes til antall enheter i søkelisten.
+  const sokOrdning = viewMode === 'tiles' ? enkelOrdning : aktivOrdning;
   const selectedFeatureFromList = useMemo(() => {
     if (!selectedFeature?.id) return null;
     return (
@@ -163,13 +192,74 @@ function App() {
     );
   }, [allFeatures, filteredFeatures, selectedFeature]);
 
-  const handleSuggestionSelect = (feature) => {
-    setSelectedFeature(feature);
-    setSearchQuery(feature.properties.adresse || feature.properties.poststed || '');
-    setSearchSelection({
-      featureId: feature.id,
-      selectedAt: Date.now()
-    });
+  const handleBydelSelect = (bydel) => {
+    setAdresseBeskjed('');
+    adresseValgRef.current += 1; // et bydelsvalg overstyrer et adressevalg som ennå henter enheter
+    setSelectedBydelId(bydel.id);
+  };
+
+  // Valgt adresse fra søket. «Enkel bygg» dekker hele Oslo med tiles: bare fly dit.
+  // I bydelsvisningen hentes enhetene i en liten sirkel rundt adressen, legges til de lastede
+  // enhetene (som radius-søket gjør), og popupen åpnes for en enhet på adressen.
+  const handleAdresseSelect = async (treff) => {
+    // Bare det siste valget skal flytte kartet og åpne popup; eldre valg som svarer senere forkastes.
+    adresseValgRef.current += 1;
+    setAdresseBeskjed('');
+    const valgNummer = adresseValgRef.current;
+    const erGammelt = () => adresseValgRef.current !== valgNummer;
+    const latitude = Number(treff.lat);
+    const longitude = Number(treff.lon);
+    const flyHit = () => setFlyTarget({ latitude, longitude, zoom: 17, at: Date.now() });
+    flyHit();
+    if (viewMode === 'tiles') return;
+
+    const ordningVedValg = aktivOrdning;
+    try {
+      const payload = await fetchEnhetPunkter({
+        latitude,
+        longitude,
+        radiusInMeters: ADRESSE_RADIUS_METER,
+        ordning: ordningVedValg
+      });
+      if (erGammelt()) return;
+      const state = useStore.getState();
+      const aktivNaa = state.viewMode === 'upgrade' ? 'gammel' : state.ordning;
+      // Brukeren har byttet ordning eller visning mens vi hentet: ikke bland inn enheter fra feil ordning.
+      if (state.viewMode === 'tiles' || aktivNaa !== ordningVedValg) return;
+
+      const normalized = normalizeEnhetPunkter(payload);
+      const adresseNavn = normaliserAdresse(treff.adresse);
+      const kandidater = normalized.features
+        .map((feature) => {
+          const [featureLongitude, featureLatitude] = feature.geometry.coordinates;
+          return {
+            feature,
+            avstand: distanceInMeters(
+              { latitude, longitude },
+              { latitude: Number(featureLatitude), longitude: Number(featureLongitude) }
+            ),
+            samme: normaliserAdresse(feature.properties.adresse) === adresseNavn
+          };
+        })
+        .sort((left, right) => left.avstand - right.avstand);
+      // Bare en enhet med akkurat denne adressen. Aldri en nabo: en annen adresse skal ikke få popup.
+      const valgt = kandidater.find((item) => item.samme) || null;
+
+      setAllFeatures(mergeFeaturesById(state.allFeatures, normalized.features));
+      if (valgt) {
+        setSelectedFeature(valgt.feature);
+        setSearchSelection({ featureId: valgt.feature.id, selectedAt: Date.now() });
+      } else {
+        // Nullstill forrige valg og lukk alle åpne popuper (også fra klikk i kartet). Nytt objekt hver gang, så kartet reagerer.
+        setSelectedFeature(null);
+        setSearchSelection({ featureId: null, selectedAt: Date.now() });
+        setAdresseBeskjed(ingenEnheterTekst(treff, ordningVedValg));
+      }
+      flyHit();
+    } catch (hentFeil) {
+      if (erGammelt()) return;
+      setError(extractErrorMessage(hentFeil, 'Kunne ikke hente enhetene på adressen.'));
+    }
   };
 
   const handleMapClick = async ({ latitude, longitude, radiusInMeters }) => {
@@ -246,9 +336,9 @@ function App() {
           )}
           <div className="top-overlay">
             <SearchBar
-              suggestions={suggestions}
-              hasData={allFeatures.length > 0}
-              onSuggestionSelect={handleSuggestionSelect}
+              ordning={sokOrdning}
+              onAdresseSelect={handleAdresseSelect}
+              onBydelSelect={handleBydelSelect}
             />
           </div>
           <MapView
@@ -256,6 +346,7 @@ function App() {
             allFeaturesCount={allFeatures.length}
             selectedFeature={selectedFeatureFromList}
             searchSelection={searchSelection}
+            flyTarget={flyTarget}
             nearbyState={nearby}
             selectedBydel={selectedBydel}
             onMapClick={handleMapClick}
@@ -278,7 +369,13 @@ function App() {
                 <div className="toast-copy">{error}</div>
               </div>
             )}
-          {isEmpty && (
+          {adresseBeskjed && !error && (
+              <div className="toast toast-empty" role="status">
+                <div className="toast-title">Ingen enheter å vise</div>
+                <div className="toast-copy">{adresseBeskjed}</div>
+              </div>
+            )}
+          {isEmpty && !adresseBeskjed && (
               <div className="toast toast-empty" role="status">
                 <div className="toast-title">{emptyTitle}</div>
                 <div className="toast-copy">{emptyCopy}</div>

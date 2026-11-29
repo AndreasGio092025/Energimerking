@@ -4,10 +4,12 @@ services:
     image: postgis/postgis:17-3.5
     container_name: energimerke-db
     restart: always
-    # «healthy» bare når init er ferdig: siste fil i db-init (09) lager mv_bygg_med_koordinater.
+    # «healthy» bare når init er ferdig: siste fil i db-init (11) lager mv_adresse_sok.
+    # -h 127.0.0.1: under init kjører Postgres en midlertidig server som bare svarer på lokal socket,
+    # så helsesjekken over TCP lykkes først når den ekte serveren er oppe etter init.
     # Feilet init, blir containeren «unhealthy» (se README).
     healthcheck:
-      test: ["CMD-SHELL", "psql -U $${POSTGRES_USER} -d $${POSTGRES_DB} -tAc \"SELECT 1 FROM pg_matviews WHERE matviewname = 'mv_bygg_med_koordinater'\" | grep -q 1"]
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB} -tAc \"SELECT 1 FROM pg_matviews WHERE matviewname = 'mv_adresse_sok'\" | grep -q 1"]
       interval: 30s
       timeout: 10s
       retries: 3

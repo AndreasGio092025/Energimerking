@@ -78,9 +78,53 @@ function lagEnheter(ordning) {
   return enheter;
 }
 
+// Faste testadresser (oppdiktede husnummer) som lar adressesøket i eksempelmodus finne kjente gatenavn.
+// Alle enheter på en adresse har samme adressetekst, slik som i ekte data. Postnummeret brukes bare av
+// dev/adresse-sok-eksempel.js; det er ikke et felt i «Enheter i kartet».
+export const EKSTRA_ADRESSER = [
+  { adresse: 'Tøyengata 15B', postnummer: '0578', lat: 59.9152, lon: 10.7721, bygningsnummer: '80123456', gammel: 12, ny: 2 },
+  { adresse: 'Tøyengata 30', postnummer: '0578', lat: 59.9157, lon: 10.7745, bygningsnummer: '80123457', gammel: 6, ny: 0 },
+  { adresse: 'Bogstadveien 12', postnummer: '0355', lat: 59.9285, lon: 10.7135, bygningsnummer: '80123458', gammel: 9, ny: 1 },
+  { adresse: 'Bogstadveien 34', postnummer: '0355', lat: 59.9301, lon: 10.7117, bygningsnummer: '80123459', gammel: 0, ny: 3 },
+  { adresse: 'Sannergata 8', postnummer: '0557', lat: 59.9248, lon: 10.7609, bygningsnummer: '80123460', gammel: 5, ny: 1 },
+  { adresse: 'Sannergata 12', postnummer: '0557', lat: 59.9251, lon: 10.7621, bygningsnummer: '80123461', gammel: 4, ny: 0 },
+  // Samme adresse i to bygg (gir antall_bygg 2 i søket)
+  { adresse: 'Sannergata 12', postnummer: '0557', lat: 59.9252, lon: 10.7623, bygningsnummer: '80123464', gammel: 2, ny: 1 },
+  { adresse: 'Frognerveien 10', postnummer: '0257', lat: 59.9170, lon: 10.7090, bygningsnummer: '80123462', gammel: 7, ny: 1 },
+  { adresse: 'Frognerveien 22', postnummer: '0257', lat: 59.9174, lon: 10.7061, bygningsnummer: '80123463', gammel: 5, ny: 2 }
+];
+
+function lagEkstraEnheter(ordning) {
+  const enheter = [];
+  EKSTRA_ADRESSER.forEach((a, i) => {
+    const antall = ordning === 'ny' ? a.ny : a.gammel;
+    for (let k = 0; k < antall; k += 1) {
+      const seed = 900000 + i * 101 + k;
+      const karakterIndeks = Math.floor(hash(seed, 9, 1) * 7);
+      enheter.push({
+        id: `eks-${ordning}-adr-${i}-${k}`,
+        lat: a.lat,
+        lon: a.lon,
+        ordning,
+        bygningsnummer: a.bygningsnummer,
+        adresse: a.adresse,
+        bygningskategori: 'Boligblokker',
+        byggeaar: 1930 + i * 9,
+        kohort: KOHORTER[1 + (i % 3)],
+        energikarakter: KARAKTERER[karakterIndeks],
+        oppvarmingskarakter: ordning === 'ny' ? null : FARGER[k % FARGER.length],
+        energi_kwh_m2: Math.round((90 + karakterIndeks * 45 + hash(seed, 11, 1) * 40) * 10) / 10,
+        utstedelsesdato: ordning === 'ny' ? '2026-03-10' : '2025-06-10',
+        antall_enheter_samme_punkt: antall
+      });
+    }
+  });
+  return enheter;
+}
+
 const cache = {};
 function enheterFor(ordning) {
-  if (!cache[ordning]) cache[ordning] = lagEnheter(ordning);
+  if (!cache[ordning]) cache[ordning] = [...lagEnheter(ordning), ...lagEkstraEnheter(ordning)];
   return cache[ordning];
 }
 

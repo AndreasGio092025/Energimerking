@@ -20,7 +20,8 @@
 --
 -- VIKTIG: kommandoen etter import er fortsatt   SELECT refresh_enheter_kart();   Den er utvidet
 -- under (del 2) til å oppdatere bygg-viewet også. Kjører du 08 på nytt, må 10 kjøres etter den,
--- ellers er refresh_enheter_kart() stilt tilbake til 08-versjonen.
+-- ellers er refresh_enheter_kart() stilt tilbake til 08-versjonen. 11_adresse_sok.sql redefinerer den igjen
+-- (med mv_adresse_sok), så 11 må kjøres etter 10.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. mv_enhet_bygg_punkt: ett punkt per (bygg, ordning) med alt bygg-laget trenger

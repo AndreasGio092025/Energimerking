@@ -559,26 +559,3 @@ export function filterFeatures(features, filters) {
     return matchesYear && matchesEnergy && matchesEnergyGrade && matchesHeatingGrade && matchesCertificateScheme;
   });
 }
-
-export function getSearchSuggestions(features, query) {
-  const trimmedQuery = query.trim().toLowerCase();
-  if (!trimmedQuery) {
-    return [];
-  }
-
-  return features
-    .filter((feature) => feature.properties.searchText.includes(trimmedQuery))
-    .sort((left, right) => {
-      const leftAddress = left.properties.adresse || '';
-      const rightAddress = right.properties.adresse || '';
-      const leftStarts = leftAddress.toLowerCase().startsWith(trimmedQuery) ? 0 : 1;
-      const rightStarts = rightAddress.toLowerCase().startsWith(trimmedQuery) ? 0 : 1;
-
-      if (leftStarts !== rightStarts) {
-        return leftStarts - rightStarts;
-      }
-
-      return leftAddress.localeCompare(rightAddress);
-    })
-    .slice(0, 10);
-}
