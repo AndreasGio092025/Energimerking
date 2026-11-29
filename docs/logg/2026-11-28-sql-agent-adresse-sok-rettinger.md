@@ -65,3 +65,19 @@ Før: «tøyengata 15» ga 68 treff og avkortet, «Torggata 11» 6 linjer, «Kar
 
 ## Lær dette
 **`DISTINCT ON` i en CTE foran en `LEFT JOIN`** er en billig måte å garantere «høyst én rad per nøkkel» før en kobling. Uten det multipliserer koblingen radene hvis oppslagstabellen har duplikater, og alle tellinger bak blir for høye uten at noe feiler. Her har `pr` og `pe` nøyaktig én rad per attestnummer, og `ORDER BY` i CTE-en bestemmer hvilken duplikatrad som vinner, så resultatet er det samme hver gang. Å telle `count(DISTINCT enhet_id)` i tillegg er belte og bukseseler.
+
+## Tillegg: maks 5 forslag
+Kontrakten (0fc608c) sier inntil 5 forslag, aldri mer enn 10 linjer til sammen. Eneste endring i `adresse_sok_json`: forslag tas bare med når `rn <= v_n + 5` (i tillegg til `rn <= 10`), og kommentaren er rettet. Kandidatene og rekkefølgen er uendret, så `antall_treff`/`avkortet` er som før.
+
+Testet mot `energimerke-db`:
+
+| q | Vanlige | Forslag | Linjer | avkortet |
+|---|---|---|---|---|
+| `Torggata 11` | 1 | 5 | 6 | false |
+| `tøyengata 15` | 2 | 5 | 7 | false |
+| `Bogstadveien` | 10 (av 37) | 0 | 10 | true |
+| `veien 1` | 0 | 5 | 5 | false |
+
+**Kjøretid «veien 1»: ikke målt rent.** Mens jeg testet, kjørte en annen økts verifiseringsspørring (pid 894, et korrelert delspørring mot `mv_enhet_punkt` per adresse) i over en time mot databasen. Den holdt lås på `mv_adresse_sok` og tok CPU: mine målinger ble ca. 77 ms per kall for «veien 1» og ca. 7 ms for «Torggata 11» under den lasten (før: 45 og 6 ms). Endringen gjør ikke søket dyrere (den fjerner bare rader fra svaret), men tallet bør måles på nytt når spørringen er ferdig.
+
+**Fila ble ikke kjørt i sin helhet denne gangen.** Min `DROP MATERIALIZED VIEW mv_adresse_sok` ventet på låsen fra den samme spørringen og blokkerte søkekall (også API-et) i flere minutter, så jeg avbrøt den (bare min egen økt). Jeg kjørte i stedet bare `CREATE OR REPLACE FUNCTION adresse_sok_json` fra fila. Viewet er uendret fra forrige kjøring. Kjør hele fila på nytt når låsen er borte.
